@@ -47,6 +47,10 @@ locals {
     upsert_public_user_metadata = {
       name    = "upsertPublicUserMetadata",
       handler = "com.fryrank.handler.UpsertPublicUserMetadataHandler"
+    },
+    get_recommended_restaurants = {
+      name    = "getRecommendedRestaurants",
+      handler = "com.fryrank.handler.GetRecommendedRestaurantsHandler"
     }
   }
 }
