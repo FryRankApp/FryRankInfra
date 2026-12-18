@@ -101,6 +101,9 @@ resource "aws_dynamodb_table" "rankings" {
   )
 }
 
+# I1: vector index review-body-embedding-index created in console (provider has no vector index resource).
+# 256-d COSINE on bodyEmbedding, no HASH, INCLUDE score/tags/title. Table stays PAY_PER_REQUEST + prevent_destroy.
+
 # Per-user reaction state (thumbs up / down / heart) keyed by viewer + review
 resource "aws_dynamodb_table" "reactions" {
   name         = "${local.name}-reactions"
@@ -158,10 +161,39 @@ data "aws_iam_policy_document" "dynamodb_access_policy_document" {
       "${aws_dynamodb_table.reactions.arn}/index/*"
     ]
   }
+
+  # I2: Recommend — SearchVectors on rankings vector index only.
+  statement {
+    actions = [
+      "dynamodb:SearchVectors"
+    ]
+    resources = [
+      aws_dynamodb_table.rankings.arn,
+      "${aws_dynamodb_table.rankings.arn}/index/*"
+    ]
+  }
 }
 
 resource "aws_iam_role_policy" "dynamodb_access_policy" {
   name   = "lambda-dynamodb-access"
   role   = aws_iam_role.lambda_execution_role.id
   policy = data.aws_iam_policy_document.dynamodb_access_policy_document.json
+}
+
+# I2: Titan Text Embeddings V2 (amazon.titan-embed-text-v2:0) at review create.
+data "aws_iam_policy_document" "bedrock_embed_policy_document" {
+  statement {
+    actions = [
+      "bedrock:InvokeModel"
+    ]
+    resources = [
+      "arn:aws:bedrock:${local.region}::foundation-model/amazon.titan-embed-text-v2:0"
+    ]
+  }
+}
+
+resource "aws_iam_role_policy" "bedrock_embed_policy" {
+  name   = "lambda-bedrock-embed"
+  role   = aws_iam_role.lambda_execution_role.id
+  policy = data.aws_iam_policy_document.bedrock_embed_policy_document.json
 }
